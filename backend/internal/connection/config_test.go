@@ -153,3 +153,10 @@ func TestResolvePrometheusHeadersRejectsCaseInsensitiveDuplicates(t *testing.T) 
 		}
 	}
 }
+
+func TestAllowedNamespaces(t *testing.T) {
+    r, err := Resolve(map[string]any{"kubeconfig": sampleConfig, "allowed_namespaces": "team-dev, team-test team-dev", "namespace": "default"})
+    if err != nil { t.Fatal(err) }
+    if len(r.AllowedNamespaces) != 2 || r.AllowedNamespaces[0] != "team-dev" || r.AllowedNamespaces[1] != "team-test" || r.Namespace != "team-dev" { t.Fatalf("unexpected namespace configuration: %v %s", r.AllowedNamespaces, r.Namespace) }
+    if _, err := parseAllowedNamespaces("team-dev,../invalid"); err == nil { t.Fatal("invalid namespace accepted") }
+}

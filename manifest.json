@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.dbx.k8s",
   "name": "Kubernetes Manager",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "publisher": "eryajf",
   "description": "Manage Kubernetes clusters, workloads and resources from DBX.",
   "icon": "assets/plugin.png",
@@ -316,6 +316,20 @@
               "true"
             ]
           }
+        },
+        {
+          "key": "allowed_namespaces",
+          "label": "Allowed namespaces",
+          "type": "text",
+          "binding": "config",
+          "visible_when": {
+            "field": "show_advanced",
+            "one_of": [
+              "true"
+            ]
+          },
+          "placeholder": "team-dev, team-test",
+          "description": "Comma or space separated. In this mode All Namespaces means only these namespaces; leave blank for cluster-wide access."
         }
       ],
       "workbench": "io.dbx.k8s.workbench",

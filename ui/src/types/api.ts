@@ -318,6 +318,8 @@ export interface PodMetrics {
 }
 
 export interface OverviewData {
+  namespaceScoped?: boolean
+  allowedNamespaces?: string[]
   totalNodes: number
   readyNodes: number
   totalPods: number

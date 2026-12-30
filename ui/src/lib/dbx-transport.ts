@@ -201,7 +201,7 @@ export class DBXTransport {
   }
   private async overview() {
     const [summary, services, pods] = await Promise.all([
-      this.rpc<{nodes: number; readyNodes: number; pods: number; namespaces: number; prometheusEnabled?: boolean; podPhases: Record<string, number>; allocatable: Record<string, string>}>('kube/overview'),
+      this.rpc<{nodes: number; readyNodes: number; pods: number; namespaces: number; prometheusEnabled?: boolean; namespaceScoped?: boolean; allowedNamespaces?: string[]; podPhases: Record<string, number>; allocatable: Record<string, string>}>('kube/overview'),
       this.rpc<{items: unknown[]}>('resource/list', {group: '', version: 'v1', resource: 'services'}),
       this.rpc<{items: Array<{spec?: {containers?: Array<{resources?: {requests?: Record<string, string>; limits?: Record<string, string>}}>}}>}>('resource/list', {group: '', version: 'v1', resource: 'pods'})
     ])
@@ -209,7 +209,7 @@ export class DBXTransport {
     const resource = {cpu: {allocatable: quantity(summary.allocatable.cpu), requested: 0, limited: 0}, memory: {allocatable: quantity(summary.allocatable.memory), requested: 0, limited: 0}}
     for (const pod of pods.items) for (const container of pod.spec?.containers || []) for (const key of ['cpu', 'memory'] as const) { resource[key].requested += quantity(container.resources?.requests?.[key]); resource[key].limited += quantity(container.resources?.limits?.[key]) }
     resource.cpu.allocatable *= 1000; resource.cpu.requested *= 1000; resource.cpu.limited *= 1000
-    return {totalNodes: summary.nodes, readyNodes: summary.readyNodes, totalPods: summary.pods, runningPods: summary.podPhases.Running || 0, totalNamespaces: summary.namespaces, totalServices: services.items.length, prometheusEnabled: Boolean(summary.prometheusEnabled), resource}
+    return {namespaceScoped: summary.namespaceScoped, allowedNamespaces: summary.allowedNamespaces, totalNodes: summary.nodes, readyNodes: summary.readyNodes, totalPods: summary.pods, runningPods: summary.podPhases.Running || 0, totalNamespaces: summary.namespaces, totalServices: services.items.length, prometheusEnabled: Boolean(summary.prometheusEnabled), resource}
   }
 }
 export function getDBXTransport(connectionId?: string): DBXTransport | null {

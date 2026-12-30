@@ -1,3 +1,11 @@
+# Namespace-scoped fork
+
+[Русская инструкция](README-RU.md) · [Releases](https://github.com/ArtimTikhonov/dbx-plugin-k8s/releases)
+
+Set **Allowed namespaces** under advanced connection options (e.g. `team-dev, team-test`) and reconnect. All configured namespaces lists namespaced resources individually without cluster-wide list permission. Use one namespace for live Watch; polling supports all configured namespaces. Overview omits cluster metrics and node counts. RBAC still applies; configured picker entries do not certify access. Leave the field empty for original cluster-wide behavior. Builds are unsigned development candidates, not DBX Store-approved releases.
+
+---
+
 
 # DBX Kubernetes Plugin
 

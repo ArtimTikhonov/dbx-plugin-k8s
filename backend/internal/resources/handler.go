@@ -10,6 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/yaml"
 )
 
@@ -67,6 +68,9 @@ func Handle(ctx context.Context, c *kube.Client, method string, raw json.RawMess
 	if err != nil {
 		return nil, err
 	}
+	if c.NamespaceScoped() && r.Namespaced && req.Namespace != "" {
+		if _, err := c.ListNamespaces(req.Namespace); err != nil { return nil, err }
+	}
 	if !r.Namespaced && req.Namespace != "" {
 		return nil, fmt.Errorf("%s is cluster scoped; namespace must be empty", r.Resource)
 	}
@@ -86,7 +90,21 @@ func Handle(ctx context.Context, c *kube.Client, method string, raw json.RawMess
 		if req.Limit < 0 || req.Limit > 10000 {
 			return nil, fmt.Errorf("limit must be between 0 and 10000")
 		}
-		list, err := api.List(ctx, metav1.ListOptions{LabelSelector: req.labels(), FieldSelector: req.FieldSelector, Limit: req.Limit, Continue: req.Continue, ResourceVersion: req.ResourceVersion})
+		opts := metav1.ListOptions{LabelSelector: req.labels(), FieldSelector: req.FieldSelector, Limit: req.Limit, Continue: req.Continue, ResourceVersion: req.ResourceVersion}
+		var list *unstructured.UnstructuredList
+		var err error
+		if c.NamespaceScoped() {
+			if !r.Namespaced {
+				if r.Group == "" && r.Resource == "namespaces" {
+					out := &unstructured.UnstructuredList{Items: []unstructured.Unstructured{}}
+					out.SetAPIVersion("v1"); out.SetKind("NamespaceList")
+					for _, ns := range c.ConfiguredNamespaceList().Items { item := unstructured.Unstructured{}; item.SetAPIVersion("v1"); item.SetKind("Namespace"); item.SetName(ns.Name); item.SetAnnotations(ns.Annotations); out.Items = append(out.Items,item) }
+					return out,nil
+				}
+				return nil, fmt.Errorf("cluster-scoped %s is unavailable in Allowed namespaces mode",r.Resource)
+			}
+			list,err = c.ScopedList(ctx,schema.GroupVersionResource{Group:r.Group,Version:r.Version,Resource:r.Resource},req.Namespace,opts)
+		} else { list,err=api.List(ctx,opts) }
 		if err == nil && req.Reduce {
 			for i := range list.Items {
 				list.Items[i].SetManagedFields(nil)

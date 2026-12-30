@@ -48,19 +48,24 @@ export function Overview() {
         <h1 className="text-2xl font-bold">{t('overview.title')}</h1>
       </div>
 
+      {overview?.namespaceScoped && (
+        <p className="text-sm text-muted-foreground">
+          Namespace-scoped overview: {overview.allowedNamespaces?.join(', ')}. Cluster-wide metrics are unavailable in this mode.
+        </p>
+      )}
       <ClusterStatsCards stats={overview} isLoading={isLoading} />
 
       <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
-        <ResourceCharts
+        {!overview?.namespaceScoped && <ResourceCharts
           data={overview?.resource}
           isLoading={isLoading}
           error={error}
           isError={isError}
-        />
+        />}
         <RecentEvents />
       </div>
 
-      {!isLoading && (
+      {!isLoading && !overview?.namespaceScoped && (
         <MonitoringStatusNotice
           error={errorResourceUsage}
           connectionUnavailable={!overview?.prometheusEnabled}

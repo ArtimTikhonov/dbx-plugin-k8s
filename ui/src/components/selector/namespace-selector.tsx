@@ -42,6 +42,9 @@ export function NamespaceSelector({
     })
   }, [data])
 
+  const configured = sortedNamespaces.some(ns => ns.metadata?.annotations?.['dbx.io/configured-namespace'] === 'true')
+  const allLabel = configured ? 'All configured namespaces' : t('selector.allNamespaces')
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -53,7 +56,7 @@ export function NamespaceSelector({
         >
           <span className="truncate">
             {selectedNamespace === '_all'
-              ? t('selector.allNamespaces')
+              ? allLabel
               : selectedNamespace || t('selector.selectNamespace')}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -93,7 +96,7 @@ export function NamespaceSelector({
                         )}
                       />
                       <span className="truncate">
-                        {t('selector.allNamespaces')}
+                        {allLabel}
                       </span>
                     </CommandItem>
                   )}

@@ -26,6 +26,7 @@ type Client struct {
 	Config              *rest.Config
 	Context             context.Context
 	Namespace           string
+	AllowedNamespaces []string
 	ContextName         string
 	KubeconfigPath      string
 	cancel              context.CancelFunc
@@ -53,7 +54,7 @@ type Client struct {
 func New(config *rest.Config, namespace, contextName string) (*Client, error) {
 	cfg := rest.CopyConfig(config)
 	cfg.Timeout = 0
-	cfg.UserAgent = "dbx-plugin-k8s/0.1.36"
+	cfg.UserAgent = "dbx-plugin-k8s/0.1.37"
 	transport, err := rest.HTTPClientFor(cfg)
 	if err != nil {
 		return nil, err
@@ -151,12 +152,12 @@ func (c *Client) searchIndexPersistenceKey() string {
 // StartSearchIndex begins asynchronous discovery/listing after a connection
 // is published. Tests and compatibility callers that construct a Client
 // literal can continue using the real-time fallback without starting it.
-func (c *Client) StartSearchIndex() { c.SearchIndex().Start() }
+func (c *Client) StartSearchIndex() { if !c.NamespaceScoped() { c.SearchIndex().Start() } }
 
 // InvalidateSearchIndex refreshes the indexed resource metadata after a
 // mutation. The optional GVR and namespace allow future shard-level refreshes.
 func (c *Client) InvalidateSearchIndex(gvr schema.GroupVersionResource, namespace string) {
-	c.SearchIndex().Invalidate(gvr, namespace)
+	if !c.NamespaceScoped() { c.SearchIndex().Invalidate(gvr, namespace) }
 }
 
 func (c *Client) RequestContext(timeout time.Duration) (context.Context, context.CancelFunc) {

@@ -45,6 +45,7 @@ type Info struct {
 	Context        string `json:"context"`
 	KubeconfigPath string `json:"kubeconfigPath,omitempty"`
 	Namespace      string `json:"namespace"`
+	AllowedNamespaces []string `json:"allowedNamespaces,omitempty"`
 	Message        string `json:"message"`
 }
 
@@ -53,7 +54,7 @@ func Probe(ctx context.Context, c *kube.Client) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Info{Success: true, Version: v.GitVersion, Platform: v.Platform, Context: c.ContextName, KubeconfigPath: c.KubeconfigPath, Namespace: c.Namespace, Message: "Kubernetes API reachable"}, nil
+	return &Info{Success: true, Version: v.GitVersion, Platform: v.Platform, Context: c.ContextName, KubeconfigPath: c.KubeconfigPath, Namespace: c.Namespace, AllowedNamespaces: c.AllowedNamespaces, Message: "Kubernetes API reachable"}, nil
 }
 
 // Prepare does not publish failed connections to the shared registry.
@@ -67,10 +68,11 @@ func Prepare(values map[string]any) (*kube.Client, *Info, error) {
 		return nil, nil, err
 	}
 	c.KubeconfigPath = r.KubeconfigPath
+	c.AllowedNamespaces = r.AllowedNamespaces
 	ctx, cancel := c.RequestContext(r.Timeout)
 	defer cancel()
 	promURL := r.PrometheusURL
-	if promURL == "" {
+	if promURL == "" && !c.NamespaceScoped() {
 		promURL = discoverPrometheusURL(ctx, c)
 	}
 	if promURL != "" {
@@ -105,7 +107,7 @@ func (m *Manager) Put(id string, c *kube.Client) {
 	if old != nil {
 		old.Close()
 	}
-	if c != nil {
+	if c != nil && !c.NamespaceScoped() {
 		c.SetSearchIndexPersistenceKey(id)
 		c.StartSearchIndex()
 	}

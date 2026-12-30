@@ -392,7 +392,13 @@ func searchResourceList(ctx context.Context, c *kube.Client, r Resource, req Req
 		FieldSelector: req.FieldSelector,
 		Limit:         searchPageSize,
 	}
+	if c.NamespaceScoped() && req.Namespace == "" {
+		if !r.Namespaced { return nil,fmt.Errorf("cluster-scoped search is disabled in Allowed namespaces mode") }
+		// Fetch all pages in each configured namespace; search is bounded by its existing timeout.
+		return c.ScopedList(ctx,schema.GroupVersionResource{Group:r.Group,Version:r.Version,Resource:r.Resource},req.Namespace,options)
+	}
 	namespace := req.Namespace
+	if c.NamespaceScoped() { if _,err := c.ListNamespaces(namespace); err != nil {return nil,err} }
 	if !r.Namespaced {
 		namespace = ""
 	}
@@ -465,6 +471,7 @@ func searchCatalogWithTimeout(ctx context.Context, c *kube.Client, req Request, 
 	candidates := make([]Resource, 0)
 	seen := map[string]bool{}
 	for _, r := range catalog.Resources {
+		if c.NamespaceScoped() && !r.Namespaced { continue }
 		if !can(r, "list") || (r.Resource == "secrets" && req.Resource != "secrets") {
 			continue
 		}

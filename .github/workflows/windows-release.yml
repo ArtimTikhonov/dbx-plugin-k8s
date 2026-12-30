@@ -1,0 +1,64 @@
+name: Windows candidate release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-candidate-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: backend/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Verify versions
+        run: node scripts/auto-package.mjs --check
+      - name: Backend tests
+        working-directory: backend
+        run: go test ./...
+      - name: Frontend
+        working-directory: ui
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+          pnpm exec vitest run src/lib/dbx-transport.contract.test.ts src/pages/overview.test.tsx src/components/cluster-stats-cards.test.tsx
+      - name: Package unsigned candidate
+        env:
+          DBX_PLUGIN_TARGET: windows-x64
+        run: |
+          npm install --global @dbx-app/plugin-cli@0.1.9
+          dbx-plugin package .
+      - name: Upload candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbx-plugin-windows-x64
+          path: dist/*.dbxp
+          if-no-files-found: error
+      - name: Publish tested Windows package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          tag="v$version"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" dist/*.dbxp dist/*.artifact.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kubernetes Manager $tag (Windows)" --notes "Unsigned development candidate. Namespace-scoped browsing, configured namespace picker and overview. Kubernetes RBAC still applies."
+          else
+            echo "Release already exists; not overwriting published assets."
+          fi

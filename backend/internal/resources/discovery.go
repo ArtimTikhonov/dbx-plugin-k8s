@@ -117,5 +117,6 @@ func can(r Resource, verb string) bool {
 
 // Namespaces is kept separate so callers can populate the namespace picker without discovery.
 func Namespaces(ctx context.Context, c *kube.Client) (any, error) {
+	if c.NamespaceScoped() { return c.ConfiguredNamespaceList(), nil }
 	return c.Core.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
 }

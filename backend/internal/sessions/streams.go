@@ -269,6 +269,18 @@ func (m *Manager) watch(c *kube.Client, connection string, raw json.RawMessage) 
 	if p.Version == "" || p.Resource == "" {
 		return nil, fmt.Errorf("version and resource required")
 	}
+	if c.NamespaceScoped() {
+		gv := schema.GroupVersion{Group:p.Group, Version:p.Version}
+		list, err := c.APIResourcesForGroupVersionReadOnly(c.Context,gv.String())
+		if err != nil { return nil,err }
+		namespaced := false
+		for _, r := range list.APIResources { if r.Name == p.Resource { namespaced = r.Namespaced; break } }
+		if !namespaced { return nil,fmt.Errorf("cluster-scoped Watch is unavailable in Allowed namespaces mode") }
+		names, err := c.ListNamespaces(p.Namespace)
+		if err != nil { return nil,err }
+		if len(names) != 1 { return nil,fmt.Errorf("select one namespace for live Watch, or use automatic Refresh for all configured namespaces") }
+		p.Namespace = names[0]
+	}
 	cfg := rest.CopyConfig(c.Config)
 	cfg.Timeout = 0
 	client, err := dynamic.NewForConfig(cfg)

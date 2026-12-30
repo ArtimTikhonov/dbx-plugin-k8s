@@ -82,7 +82,7 @@ export function ClusterStatsCards({
 
   return (
     <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
-      {statsConfig.map((stat) => {
+      {statsConfig.filter(stat => !stats.namespaceScoped || stat.routePath !== '/nodes').map((stat) => {
         const Icon = stat.icon
         return (
           <Card key={stat.label} className="@container/card">

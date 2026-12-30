@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
@@ -23,6 +24,7 @@ type Resolved struct {
 	ContextName       string
 	KubeconfigPath    string
 	Namespace         string
+	AllowedNamespaces []string
 	Timeout           time.Duration
 	PrometheusURL     string
 	PrometheusHeaders http.Header
@@ -219,6 +221,14 @@ func Resolve(values map[string]any) (*Resolved, error) {
 	if resolved.Namespace == "" {
 		resolved.Namespace = "default"
 	}
+	allowed, err := parseAllowedNamespaces(get("allowed_namespaces"))
+	if err != nil { return nil, err }
+	resolved.AllowedNamespaces = allowed
+	if len(allowed) > 0 {
+		found := false
+		for _, ns := range allowed { if ns == resolved.Namespace { found = true; break } }
+		if !found { resolved.Namespace = allowed[0] }
+	}
 	// Executable credential plugins require a separate opt-in: importing an
 	// untrusted kubeconfig must not run local commands merely to test a connection.
 	if resolved.Config.ExecProvider != nil && !boolean(external["allow_exec"], conn["allow_exec"], values["allow_exec"]) {
@@ -294,4 +304,16 @@ func validPrometheusHeaderValue(value string) bool {
 		}
 	}
 	return true
+}
+
+// Namespace names are DNS labels, not paths or selectors.
+func parseAllowedNamespaces(raw string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, name := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\r' || r == '\n' }) {
+		if len(validation.IsDNS1123Label(name)) != 0 { return nil, fmt.Errorf("invalid allowed namespace %q", name) }
+		if !seen[name] { out = append(out, name); seen[name] = true }
+	}
+	if len(out) > 100 { return nil, errors.New("allowed_namespaces must contain at most 100 namespaces") }
+	return out, nil
 }

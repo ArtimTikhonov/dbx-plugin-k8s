@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -322,6 +323,9 @@ func TestNodeAgentLogFailurePreservesCancellation(t *testing.T) {
 }
 
 func TestNodeAgentHostShell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX /bin/sh, executable permissions and symlinks; covered by Linux CI")
+	}
 	for _, tc := range []struct {
 		name        string
 		shells      []string
